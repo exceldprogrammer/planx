@@ -63,6 +63,12 @@ export type Goal = {
     tasks: { title: string; minutes: number; days: string[]; time_of_day: string }[] }[]
 }
 
+export type AppConfig = { google: boolean; push_public_key: string | null; email: boolean }
+export type UserSettings = {
+  reminder_morning: string; reminder_evening: string; email_reminders: boolean; timezone: string
+  google_linked: boolean; calendar_connected: boolean; push_devices: boolean
+}
+
 export const api = {
   me: () => request<User>('GET', '/auth/me'),
   signup: (b: { name: string; email: string; password: string; timezone: string }) =>
@@ -76,4 +82,13 @@ export const api = {
   today: () => request<Today>('GET', '/today'),
   toggleTask: (id: string) => request<Today>('POST', `/today/tasks/${id}/toggle`),
   restoreStreak: () => request<Today>('POST', '/streak/restore'),
+  config: () => request<AppConfig>('GET', '/config'),
+  settings: () => request<UserSettings>('GET', '/settings'),
+  updateSettings: (b: Partial<Pick<UserSettings, 'reminder_morning' | 'reminder_evening' | 'email_reminders' | 'timezone'>>) =>
+    request<UserSettings>('PATCH', '/settings', b),
+  pushSubscribe: (sub: PushSubscriptionJSON) => request<{ ok: boolean }>('POST', '/push/subscribe', sub),
+  pushUnsubscribe: (endpoint: string) => request<void>('POST', '/push/unsubscribe', { endpoint }),
+  pushTest: () => request<{ sent: number }>('POST', '/push/test'),
+  calendarSync: () => request<{ ok: boolean }>('POST', '/calendar/sync'),
+  calendarDisconnect: () => request<void>('DELETE', '/calendar'),
 }

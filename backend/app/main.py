@@ -6,10 +6,13 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, goals, today
+from . import auth, goals, google, reminders, today
 from .config import get_settings
 
 settings = get_settings()
+if settings.is_production and settings.secret_key.startswith("dev-only"):
+    raise RuntimeError("Set PLANX_SECRET_KEY to a long random value before running in production.")
+
 app = FastAPI(
     title="planx API",
     # Hide the interactive API docs in production; they're handy locally at /api/docs.
@@ -52,6 +55,8 @@ async def protect(request: Request, call_next):
 app.include_router(auth.router)
 app.include_router(goals.router)
 app.include_router(today.router)
+app.include_router(google.router)
+app.include_router(reminders.router)
 
 
 @app.get("/api/health")

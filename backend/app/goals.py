@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -78,7 +78,7 @@ def draft(body: GoalInput, user: CurrentUser, db: DB):
 
 
 @router.post("", status_code=201)
-def save(body: SaveIn, user: CurrentUser, db: DB):
+def save(body: SaveIn, user: CurrentUser, db: DB, background: BackgroundTasks):
     _check_goal_limit(db, user)
     try:
         plan = body.plan.cleaned()
@@ -86,6 +86,10 @@ def save(body: SaveIn, user: CurrentUser, db: DB):
         raise HTTPException(422, str(e))
     goal = create_goal(db, user, plan, input_text=body.goal, days_per_week=body.days_per_week,
                        minutes_per_day=body.minutes_per_day, provider=body.provider)
+    if user.google_refresh_token:  # put the new tasks on the user's planx calendar
+        from .google import sync_user_calendar
+
+        background.add_task(sync_user_calendar, user.id)
     return {"id": str(goal.id)}
 
 
@@ -110,9 +114,13 @@ def list_goals(user: CurrentUser, db: DB):
 
 
 @router.delete("/{goal_id}", status_code=204)
-def archive(goal_id: uuid.UUID, user: CurrentUser, db: DB):
+def archive(goal_id: uuid.UUID, user: CurrentUser, db: DB, background: BackgroundTasks):
     goal = db.get(Goal, goal_id)
     if goal is None or goal.user_id != user.id:
         raise HTTPException(404, "Goal not found")
     goal.status = "archived"
     db.commit()
+    if user.calendar_id:
+        from .google import remove_goal_events
+
+        background.add_task(remove_goal_events, user.id, goal.id)

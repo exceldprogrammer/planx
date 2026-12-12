@@ -1,0 +1,28 @@
+# Free scheduler for reminders. Every 30 minutes GitHub wakes planx and asks it to send any reminders that are due.
+# Setup (once planx is live): in GitHub, Settings > Secrets and variables > Actions:
+#   - Variables: PLANX_URL = https://your-planx-address
+#   - Secrets:   PLANX_CRON_SECRET = the same value as PLANX_CRON_SECRET on the server
+# Each run takes well under a minute, about 1,440 minutes a month, inside GitHub's free 2,000 for private repos.
+name: Send reminders
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  remind:
+    if: ${{ vars.PLANX_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ask planx to send due reminders
+        env:
+          PLANX_URL: ${{ vars.PLANX_URL }}
+          CRON_SECRET: ${{ secrets.PLANX_CRON_SECRET }}
+        run: |
+          # The free server may be asleep; the first call wakes it, so allow retries.
+          curl -fsS --retry 3 --retry-delay 20 --retry-all-errors --max-time 90 \
+            -X POST "$PLANX_URL/api/cron/reminders" -H "X-Cron-Secret: $CRON_SECRET"

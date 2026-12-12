@@ -26,6 +26,26 @@ class Settings(BaseSettings):
     # address: one free server, and login cookies stay first-party (no cross-site cookie problems).
     frontend_dist: str = "../frontend/dist"
 
+    # The address people use to open planx, e.g. https://planx.onrender.com (used for Google sign-in links).
+    public_url: str = "http://localhost:5173"
+    # A long random string used to encrypt Google tokens. Required in production: python -c "import secrets; print(secrets.token_urlsafe(48))"
+    secret_key: str = "dev-only-secret-change-me"
+
+    # ---- Google sign-in and Calendar (free: console.cloud.google.com) ----
+    google_client_id: str = ""
+    google_client_secret: str = ""
+
+    # ---- Reminders ----
+    # Web push keys: generate with `python -m app.tools.vapid`
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:hello@planx.app"
+    # Email via Resend (free: 3,000 emails a month)
+    resend_api_key: str = ""
+    email_from: str = "planx <reminders@planx.app>"
+    # Shared secret the free scheduler sends when it asks planx to send reminders.
+    cron_secret: str = ""
+
     # ---- AI planner ----
     # "auto" uses Gemini if its key is set, then Claude, otherwise the free offline planner.
     ai_provider: str = "auto"  # auto | gemini | claude | offline
@@ -53,6 +73,14 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.env == "production"
+
+    @property
+    def google_enabled(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def push_enabled(self) -> bool:
+        return bool(self.vapid_public_key and self.vapid_private_key)
 
     @property
     def origins(self) -> list[str]:

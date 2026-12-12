@@ -15,3 +15,19 @@ services:
         sync: false
       - key: PLANX_GEMINI_API_KEY
         sync: false
+      - key: PLANX_PUBLIC_URL
+        sync: false
+      - key: PLANX_SECRET_KEY
+        sync: false
+      - key: PLANX_GOOGLE_CLIENT_ID
+        sync: false
+      - key: PLANX_GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: PLANX_VAPID_PUBLIC_KEY
+        sync: false
+      - key: PLANX_VAPID_PRIVATE_KEY
+        sync: false
+      - key: PLANX_CRON_SECRET
+        sync: false
+      - key: PLANX_RESEND_API_KEY
+        sync: false

@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { BackLink, Button, ErrorNote, Field, Screen, Title } from '../components/ui'
+import { BackLink, Button, ErrorNote, Field, GoogleButton, OrDivider, Screen, Title } from '../components/ui'
+import { useAppConfig } from '../lib/config'
 import { ApiError, api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 
 export default function SignUp() {
   const { user, setUser } = useAuth()
   const navigate = useNavigate()
+  const config = useAppConfig()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   if (user) return <Navigate to="/today" replace />
@@ -40,6 +42,12 @@ export default function SignUp() {
 
       <form onSubmit={onSubmit} className="mt-7 flex flex-1 flex-col">
         <div className="flex flex-col gap-3.5">
+          {config?.google && (
+            <>
+              <GoogleButton />
+              <OrDivider />
+            </>
+          )}
           <Field id="name" name="name" label="Your first name" autoComplete="given-name" required maxLength={80} />
           <Field id="email" name="email" type="email" label="Email" placeholder="you@example.com" autoComplete="email" required />
           <Field id="password" name="password" type="password" label="Password" placeholder="At least 10 characters" autoComplete="new-password" required minLength={10} maxLength={128} />

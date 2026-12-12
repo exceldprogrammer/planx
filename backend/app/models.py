@@ -3,7 +3,7 @@
 import uuid
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, Uuid
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -24,6 +24,16 @@ class User(Base):
     # Needed so "today" and streaks follow the user's own midnight, not the server's.
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     tier: Mapped[str] = mapped_column(String(16), default="free")  # "free" or "pro"
+    # Google sign-in and Calendar
+    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    google_refresh_token: Mapped[str | None] = mapped_column(String(1024), nullable=True)  # encrypted
+    calendar_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Reminders ("HH:MM" in the user's time zone; empty = off)
+    reminder_morning: Mapped[str] = mapped_column(String(5), default="08:00")
+    reminder_evening: Mapped[str] = mapped_column(String(5), default="20:00")
+    email_reminders: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_morning_sent: Mapped[date | None] = mapped_column(Date, nullable=True)
+    last_evening_sent: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     sessions: Mapped[list["AuthSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
@@ -97,6 +107,7 @@ class TaskTemplate(Base):
     minutes: Mapped[int] = mapped_column(Integer)
     days: Mapped[str] = mapped_column(String(40))  # "mon,wed,fri"
     time_of_day: Mapped[str] = mapped_column(String(5), default="07:00")
+    google_event_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     phase: Mapped[GoalPhase] = relationship(back_populates="tasks")
 
@@ -134,3 +145,19 @@ class AiRequest(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     provider: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+# ---------------- Step 3: reminders ----------------
+
+
+class PushSubscription(Base):
+    """One phone or browser that agreed to receive planx notifications."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(1024), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(255))
+    auth: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -157,7 +157,70 @@ including restores, rest days, and that nobody can tick another person's tasks.
 4. Restart the backend. New plans now come from Gemini. The plan preview says "simple starter plan" when the
    offline planner is being used instead.
 
-### Coming next (step 3)
+## Step 3: Calendar and reminders
 
-Google Calendar sync (tasks appear on your calendar at their suggested times), Google sign-in, and reminders by
-push notification and email.
+### Google sign-in
+
+The sign-up and log-in screens now have **Continue with Google**. How it works, and why it's safe:
+
+1. Tapping it sends you to Google's own sign-in page. planx never sees your Google password.
+2. Google sends you back with a one-time code. planx swaps it, server to server, for your **verified** email.
+3. A random "state" value, stored in a short-lived cookie, must match what Google sends back. That proves the
+   sign-in started on planx and not from an attacker's link. **PKCE** adds a second secret, so a stolen code is useless.
+4. If that email already has a planx account, the two are linked. Otherwise a new account is created, using your
+   phone's time zone.
+
+### Google Calendar
+
+In **Settings → Google Calendar → Connect**, planx asks for one narrow permission, `calendar.app.created`: it can
+create and manage **only its own "planx" calendar**, never read or change your other events.
+
+- planx creates a calendar named "planx" and adds **one repeating event per task** (for example "Read 15 pages,
+  Mon/Wed/Fri at 7:30 until the end of the phase"), with a pop-up reminder 10 minutes before. That's one call per
+  task, not one per day, so it stays well inside Google's free limits.
+- New goals are added automatically. Removed goals have their events deleted.
+- The permission is stored as an **encrypted** refresh token (`backend/app/crypto.py`, keyed by `PLANX_SECRET_KEY`).
+  **Disconnect** revokes it with Google and forgets it.
+
+Calendar reminders are a free bonus: Google's own app pings people at each task's time.
+
+### Push notifications and email
+
+- **Push notifications** are free and unlimited. In **Settings → Notifications on this device**, the browser asks for
+  permission, then the phone registers with planx using planx's public "VAPID" key. On iPhone this works once planx
+  is added to the Home Screen (iOS 16.4 and later), and the screen explains that.
+- Two reminders a day, at times each person can change:
+  - **Morning plan** (08:00): "3 tasks today. First up: Read 15 pages."
+  - **Evening streak check** (20:00): sent **only if tasks are left**. "Your 12-day streak is waiting. 1 task left today."
+- **Email** (optional, Resend's free 3,000 emails a month): only the evening nudge, only for people who switch it on.
+- Each reminder goes out **at most once a day**, and never more than 2 hours late.
+- Phones that unsubscribed are cleaned up automatically.
+
+### The free scheduler
+
+Free servers go to sleep when nobody's using them, so planx can't keep its own alarm clock. Instead,
+`.github/workflows/reminders.yml` runs on GitHub **every 30 minutes**. It wakes planx and calls
+`/api/cron/reminders` with a secret password (`PLANX_CRON_SECRET`), and planx sends whatever is due. That's about
+1,440 minutes a month, inside GitHub's free 2,000 for private repos. It stays switched off until we set `PLANX_URL`
+in step 4.
+
+### New settings (all secret except the public URL and public key)
+
+| Setting | What it is | Where to get it |
+|---|---|---|
+| `PLANX_PUBLIC_URL` | planx's web address | Render, in step 4 |
+| `PLANX_SECRET_KEY` | encrypts Google tokens | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `PLANX_GOOGLE_CLIENT_ID` / `_SECRET` | Google sign-in and Calendar | Google Cloud Console (free), in step 4 |
+| `PLANX_VAPID_PUBLIC_KEY` / `_PRIVATE_KEY` | push notifications | `cd backend && python -m app.tools.vapid` |
+| `PLANX_CRON_SECRET` | protects the reminder trigger | any long random string |
+| `PLANX_RESEND_API_KEY` | email reminders (optional) | resend.com (free) |
+
+Every feature switches itself off when its settings are missing (no Google button, no notification switch), so the
+app never shows something that can't work. The server also refuses to start in production without a real `PLANX_SECRET_KEY`.
+
+12 new tests in `backend/tests/test_step3.py` cover sign-in (including a forged state), account linking, token
+encryption, calendar event rules, settings checks, the scheduler password, once-a-day sending, and dead-device cleanup.
+
+### Coming next (step 4)
+
+Payments (Paystack for Naira and Stripe for international cards), Pro features, a final security check, and going live.

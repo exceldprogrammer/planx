@@ -28,6 +28,8 @@ export default defineConfig({
       workbox: {
         // Never cache API answers in the service worker: they're personal and change often.
         navigateFallbackDenylist: [/^\/api\//],
+        // Adds the push notification handlers (public/push-sw.js) to the generated service worker.
+        importScripts: ['push-sw.js'],
       },
     }),
   ],

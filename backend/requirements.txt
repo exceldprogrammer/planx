@@ -10,3 +10,7 @@ email-validator==2.4.0
 # AI providers (only the one you configure is used)
 google-genai==3.9.0
 anthropic==2.20.0
+# Step 3: Google sign-in/calendar, push notifications, token encryption
+requests==2.34.2
+pywebpush==2.5.0
+cryptography==51.0.1
