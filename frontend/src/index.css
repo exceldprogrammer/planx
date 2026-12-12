@@ -1,0 +1,113 @@
+@import 'tailwindcss';
+
+/*
+  Theme tokens, copied from the planx design (planx-design/*.dc.html).
+  Every colour in the app comes from these variables, so changing the palette or adding a theme
+  is a change in this one file, never in the screens. Dark is the default.
+*/
+:root,
+[data-theme='dark'] {
+  --bg: #0D0C14;
+  --surface: #17161F;
+  --raised: #13121B;
+  --surface-2: #1F1E2A;
+  --nav: #111019;
+  --line: #2A2938;
+  --line-soft: #22212E;
+  --line-strong: #3A3850;
+  --text: #F4F3FA;
+  --text-2: #CFCDE0;
+  --muted: #A3A1B5;
+  --muted-2: #8E8CA3;
+  --accent: #8F82FF;
+  --accent-text: #B3AAFF;
+  --on-accent: #0D0C14;
+  --accent-soft: #221E45;
+  --accent-line: #3E3780;
+  --streak: #F5A524;
+  --streak-text: #FFC870;
+  --streak-soft: #2A1F0B;
+  --streak-line: #4D3A14;
+  --on-streak: #1A1200;
+  --goal2: #4FD1C5;
+  --h0: #1F1E2A;
+  --h1: #2F2A63;
+  --h2: #5248C2;
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --bg: #F6F5FA;
+  --surface: #FFFFFF;
+  --raised: #FFFFFF;
+  --surface-2: #EFEDF6;
+  --nav: #FFFFFF;
+  --line: #E2E0EC;
+  --line-soft: #EAE8F2;
+  --line-strong: #CBC8DA;
+  --text: #16151F;
+  --text-2: #3D3B4F;
+  --muted: #5E5C70;
+  --muted-2: #6E6C82;
+  --accent: #5B4BEA;
+  --accent-text: #4A3AD6;
+  --on-accent: #FFFFFF;
+  --accent-soft: #ECE9FF;
+  --accent-line: #CFC8FF;
+  --streak: #F5A524;
+  --streak-text: #9A5800;
+  --streak-soft: #FFF1D6;
+  --streak-line: #F5D48F;
+  --on-streak: #1A1200;
+  --goal2: #0E9488;
+  --h0: #ECEAF4;
+  --h1: #D4CDFF;
+  --h2: #9C8FFA;
+  color-scheme: light;
+}
+
+/* Expose the tokens to Tailwind as classes like bg-surface, text-muted, border-line. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-surface-2: var(--surface-2);
+  --color-nav: var(--nav);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-line-strong: var(--line-strong);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-muted: var(--muted);
+  --color-muted-2: var(--muted-2);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-streak: var(--streak);
+  --color-streak-text: var(--streak-text);
+  --color-streak-soft: var(--streak-soft);
+  --color-streak-line: var(--streak-line);
+  --color-on-streak: var(--on-streak);
+  --color-goal2: var(--goal2);
+  --color-h0: var(--h0);
+  --color-h1: var(--h1);
+  --color-h2: var(--h2);
+  --color-danger: #e5484d;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-display: 'Space Grotesk', Inter, sans-serif;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

@@ -1,0 +1,22 @@
+import os
+
+os.environ["PLANX_DATABASE_URL"] = "sqlite:///./test.db"
+os.environ["PLANX_FRONTEND_DIST"] = "/nonexistent"
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.db import Base, engine
+from app.main import app
+from app.ratelimit import email_limiter, login_limiter, signup_limiter
+
+
+@pytest.fixture()
+def client():
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    login_limiter.reset()
+    signup_limiter.reset()
+    email_limiter.reset()
+    with TestClient(app, base_url="http://localhost:8000") as c:
+        yield c

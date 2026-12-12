@@ -1,0 +1,35 @@
+import type { ReactNode } from 'react'
+import { Navigate, RouterProvider, createBrowserRouter } from 'react-router'
+import { AuthProvider, useAuth } from './lib/auth'
+import Login from './pages/Login'
+import SignUp from './pages/SignUp'
+import Today from './pages/Today'
+import Welcome from './pages/Welcome'
+
+// Pages behind login. Logged-out visitors are sent to the login screen.
+function Protected({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth()
+  if (loading) return <div className="min-h-dvh bg-bg" aria-busy="true" />
+  return user ? children : <Navigate to="/login" replace />
+}
+
+function Public({ children }: { children: ReactNode }) {
+  const { loading } = useAuth()
+  return loading ? <div className="min-h-dvh bg-bg" aria-busy="true" /> : children
+}
+
+const router = createBrowserRouter([
+  { path: '/', element: <Public><Welcome /></Public> },
+  { path: '/signup', element: <Public><SignUp /></Public> },
+  { path: '/login', element: <Public><Login /></Public> },
+  { path: '/today', element: <Protected><Today /></Protected> },
+  { path: '*', element: <Navigate to="/" replace /> },
+])
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
+  )
+}
