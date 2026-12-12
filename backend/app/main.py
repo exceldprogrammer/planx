@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth
+from . import auth, goals, today
 from .config import get_settings
 
 settings = get_settings()
@@ -50,6 +50,8 @@ async def protect(request: Request, call_next):
 
 
 app.include_router(auth.router)
+app.include_router(goals.router)
+app.include_router(today.router)
 
 
 @app.get("/api/health")

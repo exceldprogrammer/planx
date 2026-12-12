@@ -86,7 +86,78 @@ The tests in `backend/tests/test_auth.py` check each of these, so a later change
 - The one exception is the rate limiter, which counts in memory. When we run more than one server, we swap it for
   Redis (Upstash has a free tier). That's a few lines in `backend/app/ratelimit.py`.
 
-### Coming next (step 2)
+## Step 2: The AI daily coach
 
-Goals and the AI coach: you describe your goals, Claude turns them into daily tasks, you tick them off, and streaks
-and restores (1 a month free, 5 for Pro) start working. That step needs a Claude API key.
+### How a goal becomes daily tasks
+
+1. On **Set my goal**, you type a goal ("Read 24 books"), pick how many days a week and how many minutes a day you
+   can give it, and optionally add details.
+2. planx asks the AI for a plan: the goal restated clearly, a success measure, and **4 phases** (for example
+   Start, Build, Push, Finish) that split the time between today and 31 December. Each phase has 1 to 4 small
+   recurring tasks with weekdays and a suggested time, starting easy and growing.
+3. You see the plan first and can ask for another one. Nothing is saved until you tap **Looks good**.
+4. The plan is saved as rows in the database: the goal, its phases, and each recurring task.
+
+The AI is called **once per plan**, not every day. Each day's list is worked out from the saved plan for free.
+That's what keeps planx cheap: one AI call per goal instead of one per user per day.
+
+### Swappable AI providers
+
+All the AI code lives in `backend/app/ai/`. Every provider returns exactly the same plan shape, so the rest of
+the app doesn't care which one you use:
+
+| Provider | Cost | When to use |
+|---|---|---|
+| **Gemini** (`gemini.py`) | Free tier, no card needed | Now, while planx is free to run |
+| **Claude** (`claude.py`) | Paid, about a cent or two per plan | Once you have paying users. Better plans, and your users' data isn't used for training |
+| **Offline** (`offline.py`) | Free, no AI | When no key is set. A simple generic plan so the app always works |
+
+You choose with the `PLANX_AI_PROVIDER` setting (`auto`, `gemini`, `claude` or `offline`). On `auto`, planx uses
+Gemini if a Gemini key is set, then Claude, and otherwise the offline planner.
+
+Two safety nets:
+
+- **The AI's answer is never trusted blindly.** It's checked against the plan shape and cleaned up: times
+  outside 5 to 240 minutes are clamped, unknown weekdays are dropped, and long text is cut short.
+- **Each person can make at most 5 plans a day** (30 on Pro), so one person can't burn through the free AI quota.
+
+> Heads-up on Gemini's free tier: Google may use what's sent to it to improve its products. planx only sends the
+> goal text and time choices, never names or emails. Switch to Claude or Gemini's paid tier once you earn money.
+
+### Streaks and restores, the rules
+
+- **A day counts** when every task planned for that day is ticked. Untick one and the day comes off again.
+- **Rest days don't break the streak.** If your plan has nothing on a Tuesday, Tuesday is simply skipped.
+- **"Today" is your own day**, based on the time zone your phone gave at sign-up.
+- You can only tick **today's** tasks. There's no ticking last week's tasks to fake a streak.
+- **Restores:** if you miss a day, the Today screen offers "Restore your N-day streak" for up to 7 days.
+  Free accounts get 1 restore a month and Pro gets 5. The count resets on the 1st, in your time zone.
+- **Goal limit:** free accounts have 1 active goal and Pro up to 20.
+
+All these numbers are settings in `backend/app/config.py` (for example `PLANX_FREE_GOAL_LIMIT`), so you can change
+the business model without touching code. The tests in `backend/tests/test_coach.py` check every rule above,
+including restores, rest days, and that nobody can tick another person's tasks.
+
+### The new screens
+
+- **Today**: the streak card with this week's days, a done count, the restore button when it applies, and the
+  task list. Tap a task to tick it.
+- **Set a goal**: the questions above, then a preview of the full plan.
+- **Plan**: every goal with its phases, the current phase marked "Now", and an option to remove a goal.
+- **Settings**: your account, plan, time zone, light or dark mode, and log out.
+- A **tab bar** at the bottom moves between Today, Plan and Settings.
+
+### Getting your free Gemini key
+
+1. Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and sign in with a Google account.
+2. Click **Create API key**. No card is needed for the free tier.
+3. Keep the key secret. Don't paste it in a chat, email or GitHub. Put it only in:
+   - `backend/.env` on your computer, as `PLANX_GEMINI_API_KEY=your-key-here` (this file is never committed), and
+   - later, the **Environment** settings of your Render service when we go live.
+4. Restart the backend. New plans now come from Gemini. The plan preview says "simple starter plan" when the
+   offline planner is being used instead.
+
+### Coming next (step 3)
+
+Google Calendar sync (tasks appear on your calendar at their suggested times), Google sign-in, and reminders by
+push notification and email.

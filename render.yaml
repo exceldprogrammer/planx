@@ -13,3 +13,5 @@ services:
         sync: false
       - key: PLANX_ALLOWED_ORIGINS
         sync: false
+      - key: PLANX_GEMINI_API_KEY
+        sync: false

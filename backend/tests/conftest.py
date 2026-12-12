@@ -2,6 +2,7 @@ import os
 
 os.environ["PLANX_DATABASE_URL"] = "sqlite:///./test.db"
 os.environ["PLANX_FRONTEND_DIST"] = "/nonexistent"
+os.environ["PLANX_AI_PROVIDER"] = "offline"  # tests never call a real AI
 
 import pytest
 from fastapi.testclient import TestClient

@@ -7,3 +7,6 @@ psycopg[binary]==3.3.10
 pydantic-settings==2.16.4
 argon2-cffi==25.1.0
 email-validator==2.4.0
+# AI providers (only the one you configure is used)
+google-genai==3.9.0
+anthropic==2.20.0

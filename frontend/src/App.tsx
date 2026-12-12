@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
 import { Navigate, RouterProvider, createBrowserRouter } from 'react-router'
 import { AuthProvider, useAuth } from './lib/auth'
+import GoalNew from './pages/GoalNew'
 import Login from './pages/Login'
+import Plan from './pages/Plan'
+import Settings from './pages/Settings'
 import SignUp from './pages/SignUp'
 import Today from './pages/Today'
 import Welcome from './pages/Welcome'
@@ -23,6 +26,9 @@ const router = createBrowserRouter([
   { path: '/signup', element: <Public><SignUp /></Public> },
   { path: '/login', element: <Public><Login /></Public> },
   { path: '/today', element: <Protected><Today /></Protected> },
+  { path: '/goals/new', element: <Protected><GoalNew /></Protected> },
+  { path: '/plan', element: <Protected><Plan /></Protected> },
+  { path: '/settings', element: <Protected><Settings /></Protected> },
   { path: '*', element: <Navigate to="/" replace /> },
 ])
 
