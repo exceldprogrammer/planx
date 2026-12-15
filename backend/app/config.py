@@ -6,6 +6,7 @@ That keeps secrets out of GitHub and lets the same code run on your laptop and i
 import os
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,7 +37,8 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
 
     # ---- Reminders ----
-    # Web push keys: generate with `python -m app.tools.vapid`
+    # Web push keys. Leave empty and planx creates and stores its own on first start.
+    auto_vapid: bool = True
     vapid_public_key: str = ""
     vapid_private_key: str = ""
     vapid_subject: str = "mailto:hello@planx.app"
@@ -45,6 +47,16 @@ class Settings(BaseSettings):
     email_from: str = "planx <reminders@planx.app>"
     # Shared secret the free scheduler sends when it asks planx to send reminders.
     cron_secret: str = ""
+
+    # ---- Payments: Paystack (cards from Nigeria and abroad, bank transfer, USSD) ----
+    paystack_secret_key: str = ""  # sk_test_... while testing, sk_live_... when live
+    paystack_plan_monthly: str = ""  # plan codes (PLN_...) created in the Paystack dashboard
+    paystack_plan_yearly: str = ""
+    # Prices in kobo (₦1 = 100 kobo). They must match the plans in Paystack.
+    price_monthly_kobo: int = 250_000  # ₦2,500
+    price_yearly_kobo: int = 2_000_000  # ₦20,000
+    price_restore_pack_kobo: int = 50_000  # ₦500
+    restore_pack_size: int = 3
 
     # ---- AI planner ----
     # "auto" uses Gemini if its key is set, then Claude, otherwise the free offline planner.
@@ -78,13 +90,27 @@ class Settings(BaseSettings):
     def google_enabled(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
 
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg(cls, v: str) -> str:
+        """Neon and Render give URLs like postgresql://... ; SQLAlchemy needs to know to use psycopg."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
+
+    @property
+    def payments_enabled(self) -> bool:
+        return bool(self.paystack_secret_key and self.paystack_plan_monthly and self.paystack_plan_yearly)
+
     @property
     def push_enabled(self) -> bool:
         return bool(self.vapid_public_key and self.vapid_private_key)
 
     @property
     def origins(self) -> list[str]:
-        return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
+        extra = [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
+        return [self.public_url.rstrip("/"), *extra]  # planx's own address is always allowed
 
 
 @lru_cache

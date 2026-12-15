@@ -41,7 +41,7 @@ class SaveIn(GoalInput):
 
 def _goal_limit(user) -> int:
     s = get_settings()
-    return s.pro_goal_limit if user.tier == "pro" else s.free_goal_limit
+    return s.pro_goal_limit if user.plan == "pro" else s.free_goal_limit
 
 
 def _check_goal_limit(db: Session, user) -> None:
@@ -50,7 +50,7 @@ def _check_goal_limit(db: Session, user) -> None:
         raise HTTPException(
             402,
             "Free accounts have 1 active goal. Upgrade to Pro for more goals."
-            if user.tier != "pro" else "You've reached the goal limit.",
+            if user.plan != "pro" else "You've reached the goal limit.",
         )
 
 
@@ -59,7 +59,7 @@ def draft(body: GoalInput, user: CurrentUser, db: DB):
     """Ask the AI for a plan. Nothing is saved until the user accepts it."""
     _check_goal_limit(db, user)
     s = get_settings()
-    cap = s.pro_ai_drafts_per_day if user.tier == "pro" else s.free_ai_drafts_per_day
+    cap = s.pro_ai_drafts_per_day if user.plan == "pro" else s.free_ai_drafts_per_day
     since = datetime.now(timezone.utc) - timedelta(days=1)
     used = db.scalar(select(func.count()).select_from(AiRequest).where(AiRequest.user_id == user.id, AiRequest.created_at >= since))
     if (used or 0) >= cap:

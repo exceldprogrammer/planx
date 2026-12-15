@@ -1,33 +1,44 @@
-# Render Blueprint: free web service. The database is a free Neon Postgres; paste its URL into
-# PLANX_DATABASE_URL in the Render dashboard (it's marked sync: false so it never lives in GitHub).
+# Render Blueprint: one free web service running the planx Docker image.
+# Values marked "sync: false" are typed into the Render dashboard when you create the service,
+# so secrets never live in GitHub. "generateValue: true" makes Render create a strong random secret for you.
 services:
   - type: web
     name: planx
     runtime: docker
     plan: free
+    branch: main
+    autoDeploy: true
     healthCheckPath: /api/health
     envVars:
       - key: PLANX_ENV
         value: production
+      # Neon connection string (postgresql://...)
       - key: PLANX_DATABASE_URL
         sync: false
-      - key: PLANX_ALLOWED_ORIGINS
-        sync: false
-      - key: PLANX_GEMINI_API_KEY
-        sync: false
+      # Your planx address, e.g. https://planx.onrender.com
       - key: PLANX_PUBLIC_URL
         sync: false
       - key: PLANX_SECRET_KEY
+        generateValue: true
+      - key: PLANX_CRON_SECRET
+        generateValue: true
+      # AI (free Gemini key from aistudio.google.com/apikey)
+      - key: PLANX_GEMINI_API_KEY
         sync: false
+      # Google sign-in and Calendar
       - key: PLANX_GOOGLE_CLIENT_ID
         sync: false
       - key: PLANX_GOOGLE_CLIENT_SECRET
         sync: false
-      - key: PLANX_VAPID_PUBLIC_KEY
+      # Paystack
+      - key: PLANX_PAYSTACK_SECRET_KEY
         sync: false
-      - key: PLANX_VAPID_PRIVATE_KEY
+      - key: PLANX_PAYSTACK_PLAN_MONTHLY
         sync: false
-      - key: PLANX_CRON_SECRET
+      - key: PLANX_PAYSTACK_PLAN_YEARLY
         sync: false
+      # Optional: email (password resets and evening nudges)
       - key: PLANX_RESEND_API_KEY
+        sync: false
+      - key: PLANX_EMAIL_FROM
         sync: false

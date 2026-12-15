@@ -40,7 +40,7 @@ def public_config():
     """What the app needs to know before login: which optional features are switched on."""
     s = get_settings()
     return {"google": s.google_enabled, "push_public_key": s.vapid_public_key if s.push_enabled else None,
-            "email": bool(s.resend_api_key)}
+            "email": bool(s.resend_api_key), "payments": s.payments_enabled}
 
 
 class SettingsIn(BaseModel):
@@ -170,11 +170,11 @@ def send_push(db, user: User, title: str, body: str, url: str) -> int:
     return sent
 
 
-def send_email(to: str, subject: str, text: str) -> bool:
+def send_email(to: str, subject: str, text: str, link: str | None = None) -> bool:
     s = get_settings()
     if not s.resend_api_key:
         return False
-    link = f"{s.public_url.rstrip('/')}/today"
+    link = link or f"{s.public_url.rstrip('/')}/today"
     body = f"<p>{html.escape(text)}</p><p><a href=\"{html.escape(link)}\">Open planx</a></p>"
     try:
         r = requests.post("https://api.resend.com/emails", timeout=15,

@@ -99,6 +99,16 @@ def test_streak_builds_over_days_and_restore_works(client, clock):
     clock["today"] += timedelta(days=2)  # skip Saturday
     assert client.post("/api/streak/restore").status_code == 402
 
+    # a bought restore pack saves it, and is used up
+    from app.db import SessionLocal
+    from app.models import User
+
+    with SessionLocal() as db:
+        db.query(User).one().extra_restores = 1
+        db.commit()
+    r = client.post("/api/streak/restore")
+    assert r.status_code == 200 and r.json()["streak"]["extra_restores"] == 0
+
 
 def test_no_restore_without_a_streak_to_save(client, clock):
     signup(client)

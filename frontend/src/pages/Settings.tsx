@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import TabBar from '../components/TabBar'
 import { Button, ErrorNote, GoogleButton, Screen, ThemeToggle } from '../components/ui'
 import { ApiError, api, type UserSettings } from '../lib/api'
@@ -166,7 +166,9 @@ export default function Settings() {
               <p className="font-medium">{user?.name}</p>
               <p className="text-sm text-muted">{user?.email}</p>
             </div>
-            <span className="font-semibold text-accent-text">{user?.tier === 'pro' ? 'Pro' : 'Free'}</span>
+            <Link to="/upgrade" className="font-semibold text-accent-text">
+              {user?.tier === 'pro' ? 'Pro' : 'Free · Upgrade'}
+            </Link>
           </Row>
           <Row>
             <span>Time zone</span>
@@ -182,6 +184,17 @@ export default function Settings() {
           <Button variant="ghost" onClick={async () => { await logout(); navigate('/', { replace: true }) }}>
             Log out
           </Button>
+          <button
+            type="button"
+            onClick={async () => {
+              if (window.prompt('This deletes your account, goals and streak forever. Type DELETE to confirm.') !== 'DELETE') return
+              await api.deleteAccount()
+              window.location.assign('/')
+            }}
+            className="mt-4 w-full text-center text-xs font-semibold text-muted underline"
+          >
+            Delete my account
+          </button>
         </div>
       </div>
       <TabBar />

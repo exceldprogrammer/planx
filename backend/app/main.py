@@ -1,20 +1,31 @@
 """The planx web server: the JSON API under /api, plus the built React app for every other path."""
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, goals, google, reminders, today
+from . import auth, billing, goals, google, reminders, today
 from .config import get_settings
+from .keys import ensure_vapid_keys
 
 settings = get_settings()
 if settings.is_production and settings.secret_key.startswith("dev-only"):
     raise RuntimeError("Set PLANX_SECRET_KEY to a long random value before running in production.")
 
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    ensure_vapid_keys()
+    yield
+
+
 app = FastAPI(
     title="planx API",
+    lifespan=lifespan,
     # Hide the interactive API docs in production; they're handy locally at /api/docs.
     docs_url=None if settings.is_production else "/api/docs",
     redoc_url=None,
@@ -57,6 +68,7 @@ app.include_router(goals.router)
 app.include_router(today.router)
 app.include_router(google.router)
 app.include_router(reminders.router)
+app.include_router(billing.router)
 
 
 @app.get("/api/health")

@@ -22,7 +22,7 @@ npm install
 npm run dev                        # open http://localhost:5173
 ```
 
-Run the tests with `cd backend && pytest`.
+Run the tests with `cd backend && pytest`. To run them on Postgres too, set `PLANX_TEST_DATABASE_URL`.
 
 ## Layout
 
@@ -33,4 +33,4 @@ Dockerfile  builds both into one small server for deployment
 render.yaml free hosting setup on Render
 ```
 
-See [BUILD_ALONG.md](BUILD_ALONG.md) for what each piece does and why.
+See [BUILD_ALONG.md](BUILD_ALONG.md) for what each piece does and why, and [GO_LIVE.md](GO_LIVE.md) to put it online.

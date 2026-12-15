@@ -58,9 +58,9 @@ export default function Plan() {
           </Link>
         )}
         {goals && goals.length >= limit && goals.length > 0 && (
-          <p className="mt-5 rounded-2xl border border-accent-line bg-accent-soft p-4 text-sm text-accent-text">
-            Want more goals? Pro gives you unlimited goals and 5 streak restores a month. Coming soon.
-          </p>
+          <Link to="/upgrade" className="mt-5 block rounded-2xl border border-accent-line bg-accent-soft p-4 text-sm text-accent-text">
+            Want more goals? Pro gives you up to 20 goals and 5 streak restores a month. <span className="font-semibold">See Pro →</span>
+          </Link>
         )}
       </div>
       <TabBar />

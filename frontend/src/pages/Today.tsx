@@ -106,7 +106,13 @@ export default function Today() {
             </button>
           )}
           <p className="mt-3 text-xs text-muted">
-            {streak.restores_left} of {streak.restores_limit} restore{streak.restores_limit === 1 ? '' : 's'} left this month
+            {streak.restores_left} restore{streak.restores_left === 1 ? '' : 's'} left
+            {streak.restores_left === 0 && (
+              <>
+                {' · '}
+                <Link to="/upgrade" className="font-semibold text-streak-text">Get more</Link>
+              </>
+            )}
           </p>
         </section>
 

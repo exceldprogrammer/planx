@@ -100,15 +100,20 @@ class StreakInfo:
     streak_if_restored: int
     restores_used: int
     restores_limit: int
+    extra_restores: int = 0  # bought restore packs; used after the monthly ones run out, never expire
+
+    @property
+    def restores_left(self) -> int:
+        return max(self.restores_limit - self.restores_used, 0) + self.extra_restores
 
     @property
     def can_restore(self) -> bool:
-        return self.missed_day is not None and self.streak_if_restored > 0 and self.restores_used < self.restores_limit
+        return self.missed_day is not None and self.streak_if_restored > 0 and self.restores_left > 0
 
 
 def restores_limit(user: User) -> int:
     s = get_settings()
-    return s.pro_restores_per_month if user.tier == "pro" else s.free_restores_per_month
+    return s.pro_restores_per_month if user.plan == "pro" else s.free_restores_per_month
 
 
 def restores_used_this_month(db: Session, user: User, today: date) -> int:
@@ -138,7 +143,7 @@ def streak_info(db: Session, user: User, goals: list[Goal] | None = None, today:
     goals = goals if goals is not None else active_goals(db, user)
     used, limit = restores_used_this_month(db, user, today), restores_limit(user)
     if not goals:
-        return StreakInfo(0, False, None, 0, used, limit)
+        return StreakInfo(0, False, None, 0, used, limit, user.extra_restores or 0)
     earliest = min(g.start_date for g in goals)
     kept = set(db.scalars(select(DayRecord.day).where(DayRecord.user_id == user.id, DayRecord.day >= earliest)))
     today_complete = today in kept
@@ -149,7 +154,7 @@ def streak_info(db: Session, user: User, goals: list[Goal] | None = None, today:
         before, _ = _chain(goals, kept, broken - timedelta(days=1), earliest)
         if before > 0:
             missed, if_restored = broken, before + 1 + current
-    return StreakInfo(current, today_complete, missed, if_restored, used, limit)
+    return StreakInfo(current, today_complete, missed, if_restored, used, limit, user.extra_restores or 0)
 
 
 def refresh_day(db: Session, user: User, day: date, all_done: bool) -> None:

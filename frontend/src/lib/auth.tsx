@@ -6,6 +6,7 @@ type AuthState = {
   loading: boolean
   setUser: (u: User | null) => void
   logout: () => Promise<void>
+  refresh: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -29,7 +30,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
-  return <AuthContext.Provider value={{ user, loading, setUser, logout }}>{children}</AuthContext.Provider>
+  const refresh = useCallback(async () => {
+    setUser(await api.me())
+  }, [])
+
+  return <AuthContext.Provider value={{ user, loading, setUser, logout, refresh }}>{children}</AuthContext.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

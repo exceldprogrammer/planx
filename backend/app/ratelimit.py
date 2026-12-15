@@ -34,3 +34,4 @@ class RateLimiter:
 login_limiter = RateLimiter(limit=10, window_seconds=15 * 60)
 email_limiter = RateLimiter(limit=20, window_seconds=15 * 60)
 signup_limiter = RateLimiter(limit=5, window_seconds=60 * 60)
+reset_limiter = RateLimiter(limit=5, window_seconds=60 * 60)

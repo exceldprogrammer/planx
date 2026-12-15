@@ -44,6 +44,11 @@ export default function Login() {
           )}
           <Field id="email" name="email" type="email" label="Email" placeholder="you@example.com" autoComplete="email" required />
           <Field id="password" name="password" type="password" label="Password" autoComplete="current-password" required maxLength={128} />
+          {config?.email && (
+            <Link to="/forgot" className="self-end text-sm font-semibold text-accent-text">
+              Forgot password?
+            </Link>
+          )}
           <ErrorNote>{error}</ErrorNote>
         </div>
 

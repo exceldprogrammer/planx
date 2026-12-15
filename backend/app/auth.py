@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import get_db
-from .models import AuthSession, User
-from .ratelimit import email_limiter, login_limiter, signup_limiter
+from .models import AuthSession, PasswordReset, User
+from .ratelimit import email_limiter, login_limiter, reset_limiter, signup_limiter
 from .security import hash_password, hash_token, new_session_token, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -58,7 +58,7 @@ class UserOut(BaseModel):
 
     @classmethod
     def of(cls, u: User) -> "UserOut":
-        return cls(id=str(u.id), name=u.name, email=u.email, timezone=u.timezone, tier=u.tier)
+        return cls(id=str(u.id), name=u.name, email=u.email, timezone=u.timezone, tier=u.plan)
 
 
 def _client_ip(request: Request) -> str:
@@ -153,3 +153,81 @@ def logout(request: Request, response: Response, db: DB):
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser):
     return UserOut.of(user)
+
+
+# ---------------- Forgotten password ----------------
+
+
+class ForgotIn(BaseModel):
+    email: EmailStr
+
+
+@router.post("/forgot", status_code=202)
+def forgot(body: ForgotIn, request: Request, db: DB, background: BackgroundTasks):
+    """Emails a reset link. Always answers the same way, so nobody can learn which emails have accounts."""
+    from .reminders import send_email
+
+    email = body.email.lower()
+    if not reset_limiter.allow(f"{_client_ip(request)}|{email}"):
+        raise HTTPException(429, "Too many requests. Try again later.")
+    user = db.scalar(select(User).where(User.email == email))
+    if user:
+        token = new_session_token()
+        db.add(PasswordReset(user_id=user.id, token_hash=hash_token(token),
+                             expires_at=datetime.now(timezone.utc) + timedelta(hours=1)))
+        db.commit()
+        link = f"{get_settings().public_url.rstrip('/')}/reset?token={token}"
+        # Sent after the response, so the reply takes the same time whether or not the account exists.
+        background.add_task(send_email, user.email, "Reset your planx password",
+                            f"Someone (hopefully you) asked to reset your planx password. This link works for 1 hour: {link}",
+                            link=link)
+    return {"ok": True}
+
+
+class ResetIn(BaseModel):
+    token: str = Field(max_length=100)
+    password: str = Field(min_length=10, max_length=128)
+
+
+@router.post("/reset", response_model=UserOut)
+def reset(body: ResetIn, request: Request, response: Response, db: DB):
+    row = db.scalar(select(PasswordReset).where(PasswordReset.token_hash == hash_token(body.token)))
+    expires = row.expires_at if row and row.expires_at.tzinfo else (row.expires_at.replace(tzinfo=timezone.utc) if row else None)
+    if row is None or row.used or expires < datetime.now(timezone.utc):
+        raise HTTPException(400, "This reset link has expired. Ask for a new one.")
+    user = db.get(User, row.user_id)
+    row.used = True
+    user.password_hash = hash_password(body.password)
+    db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))  # log out every other device
+    db.commit()
+    _start_session(db, user, request, response)
+    return UserOut.of(user)
+
+
+# ---------------- Delete account ----------------
+
+
+class DeleteIn(BaseModel):
+    confirm: str
+
+
+@router.post("/delete-account", status_code=204)
+def delete_account(body: DeleteIn, user: CurrentUser, response: Response, db: DB):
+    """Deletes the account and everything in it (goals, tasks, streaks, devices). Cannot be undone."""
+    if body.confirm != "DELETE":
+        raise HTTPException(422, 'Type DELETE to confirm.')
+    if user.google_refresh_token:
+        from .google import disconnect
+
+        disconnect(db, user)
+    if user.paystack_subscription_code and user.paystack_email_token:  # stop future charges
+        from .billing import PaystackError, paystack
+
+        try:
+            paystack("POST", "/subscription/disable",
+                     {"code": user.paystack_subscription_code, "token": user.paystack_email_token})
+        except PaystackError:
+            raise HTTPException(502, "Couldn't cancel your subscription with Paystack. Please try again.")
+    db.delete(user)
+    db.commit()
+    response.delete_cookie(get_settings().cookie_name, path="/")

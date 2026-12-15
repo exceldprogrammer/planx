@@ -221,6 +221,57 @@ app never shows something that can't work. The server also refuses to start in p
 12 new tests in `backend/tests/test_step3.py` cover sign-in (including a forged state), account linking, token
 encryption, calendar event rules, settings checks, the scheduler password, once-a-day sending, and dead-device cleanup.
 
-### Coming next (step 4)
+## Step 4: Payments and going live
 
-Payments (Paystack for Naira and Stripe for international cards), Pro features, a final security check, and going live.
+### Why Paystack only (for now)
+
+Stripe doesn't open accounts for businesses registered in Nigeria. Paystack (owned by Stripe) does, and it accepts
+**Nigerian and international cards**, bank transfer and USSD, so it covers both audiences. If you later register a
+company abroad, Stripe can be added next to it.
+
+### How Pro works
+
+- **Pro monthly (₦2,500)** and **Pro yearly (₦20,000, about 33% off)** are Paystack subscriptions that renew
+  automatically. Pro gives up to 20 goals, 5 restores a month and 30 AI plans a day.
+- **Restore packs (3 for ₦500)** are one-off purchases. Bought restores never expire and are only used after the
+  monthly free ones run out.
+- People pay on **Paystack's own page**, so planx never handles card numbers.
+- planx learns about payments two ways: when the person is sent back to `/upgrade`, it asks Paystack to confirm the
+  payment, and Paystack also calls the **webhook** for every payment and renewal. The webhook is signed with your
+  secret key, so it can't be faked, and each payment is applied **only once** however many times Paystack retries.
+- planx checks the amount paid against the price before giving anything, so a tampered payment can't unlock Pro.
+- Cancelling (**Upgrade → Update card or cancel**) keeps Pro until the paid period ends. Deleting an account also
+  cancels the subscription, so nobody keeps getting charged.
+
+### The security review before launch
+
+What I checked and fixed:
+
+- **A real Postgres bug.** The tests had only run on SQLite. Running them on Postgres, as production does, caught one
+  query comparing a date to text. It's fixed, and now the tests run on both, automatically, on every change
+  (`.github/workflows/tests.yml`).
+- **Forgotten passwords.** Added a one-hour, one-time reset link by email (stored hashed, like sessions). Resetting
+  logs out every other device. The "forgot" page answers the same way, just as fast, whether or not the email exists.
+- **Delete my account** (Settings). It removes the account and everything in it, revokes Google access and cancels any
+  subscription. People can trust "your data is yours" because it's true.
+- **The production container** was built and run against Postgres: the HTTPS-only header is on, the login cookie is
+  `Secure`, the API docs are hidden, and the server runs as a normal user, not root.
+- **Dependencies.** `pip-audit` found no known vulnerabilities in the server's packages. `npm audit` flags 4 moderate
+  issues in a **build-time** tool (`workbox-build`, used to make the service worker). It never ships to users. We'll
+  update it when `vite-plugin-pwa` releases a fix.
+- **Less to set up, so fewer mistakes:** Render generates `PLANX_SECRET_KEY` and `PLANX_CRON_SECRET`. planx creates
+  its own push keys on first start and stores them encrypted. A Neon `postgresql://` address works as pasted, and
+  planx's own address is always an allowed origin.
+
+### Going live
+
+Everything you need to do is in **[GO_LIVE.md](GO_LIVE.md)**: the accounts to create (Neon, Render, Google AI Studio,
+Google Cloud, Paystack, and optionally Resend), what goes where, and a launch checklist to run on your phone.
+
+### Ideas for after launch
+
+- **AI re-plan when you fall behind**: one button that asks the AI to spread missed work over the coming weeks.
+  This is the feature most worth paying for.
+- **Accountability buddy**: share your streak with a friend. Free word-of-mouth growth.
+- **Shareable streak cards** for WhatsApp and Instagram (the design is ready).
+- **Switch AI to Claude** for paying users once revenue covers it (`PLANX_AI_PROVIDER=claude`).

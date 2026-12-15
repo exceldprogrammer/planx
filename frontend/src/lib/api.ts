@@ -49,7 +49,7 @@ export type TodayTask = {
 }
 export type Streak = {
   current: number; today_complete: boolean; restores_used: number; restores_limit: number
-  restores_left: number; can_restore: boolean; missed_day: string | null; streak_if_restored: number
+  restores_left: number; extra_restores: number; can_restore: boolean; missed_day: string | null; streak_if_restored: number
 }
 export type Today = {
   date: string; has_goals: boolean; tasks: TodayTask[]
@@ -63,7 +63,12 @@ export type Goal = {
     tasks: { title: string; minutes: number; days: string[]; time_of_day: string }[] }[]
 }
 
-export type AppConfig = { google: boolean; push_public_key: string | null; email: boolean }
+export type AppConfig = { google: boolean; push_public_key: string | null; email: boolean; payments: boolean }
+export type Billing = {
+  enabled: boolean; plan: 'free' | 'pro'; pro_until: string | null; interval: string | null
+  subscription_status: string | null; can_manage: boolean; extra_restores: number
+  prices: { monthly: number; yearly: number; restores: number; restore_pack_size: number }
+}
 export type UserSettings = {
   reminder_morning: string; reminder_evening: string; email_reminders: boolean; timezone: string
   google_linked: boolean; calendar_connected: boolean; push_devices: boolean
@@ -75,6 +80,9 @@ export const api = {
     request<User>('POST', '/auth/signup', b),
   login: (b: { email: string; password: string }) => request<User>('POST', '/auth/login', b),
   logout: () => request<void>('POST', '/auth/logout'),
+  forgot: (email: string) => request<{ ok: boolean }>('POST', '/auth/forgot', { email }),
+  resetPassword: (token: string, password: string) => request<User>('POST', '/auth/reset', { token, password }),
+  deleteAccount: () => request<void>('POST', '/auth/delete-account', { confirm: 'DELETE' }),
   draftGoal: (b: GoalInput) => request<Draft>('POST', '/goals/draft', b),
   saveGoal: (b: GoalInput & { plan: PlanDraft; provider: string }) => request<{ id: string }>('POST', '/goals', b),
   goals: () => request<{ goals: Goal[]; limit: number }>('GET', '/goals'),
@@ -91,4 +99,9 @@ export const api = {
   pushTest: () => request<{ sent: number }>('POST', '/push/test'),
   calendarSync: () => request<{ ok: boolean }>('POST', '/calendar/sync'),
   calendarDisconnect: () => request<void>('DELETE', '/calendar'),
+  billing: () => request<Billing>('GET', '/billing'),
+  checkout: (kind: 'monthly' | 'yearly' | 'restores') => request<{ url: string }>('POST', '/billing/checkout', { kind }),
+  verifyPayment: (reference: string) =>
+    request<{ result: string; status: string; plan: string; extra_restores: number }>('GET', `/billing/verify?reference=${encodeURIComponent(reference)}`),
+  manageSubscription: () => request<{ url: string }>('POST', '/billing/manage'),
 }

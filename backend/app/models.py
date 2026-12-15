@@ -23,7 +23,16 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     # Needed so "today" and streaks follow the user's own midnight, not the server's.
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
-    tier: Mapped[str] = mapped_column(String(16), default="free")  # "free" or "pro"
+    # "pro" here is a manual, never-ending upgrade (for you, testers, giveaways). Paid Pro uses pro_until.
+    tier: Mapped[str] = mapped_column(String(16), default="free")
+    # Payments (Paystack)
+    pro_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    pro_interval: Mapped[str | None] = mapped_column(String(16), nullable=True)  # monthly | yearly
+    subscription_status: Mapped[str | None] = mapped_column(String(16), nullable=True)  # active | non-renewing | cancelled
+    paystack_customer_code: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    paystack_subscription_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    paystack_email_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    extra_restores: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Google sign-in and Calendar
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     google_refresh_token: Mapped[str | None] = mapped_column(String(1024), nullable=True)  # encrypted
@@ -37,6 +46,17 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     sessions: Mapped[list["AuthSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+
+    @property
+    def plan(self) -> str:
+        """The plan in force right now: "pro" while a paid period (or a manual upgrade) lasts, else "free"."""
+        if self.tier == "pro":
+            return "pro"
+        if self.pro_until:
+            until = self.pro_until if self.pro_until.tzinfo else self.pro_until.replace(tzinfo=timezone.utc)
+            if until > utcnow():
+                return "pro"
+        return "free"
 
 
 class AuthSession(Base):
@@ -161,3 +181,41 @@ class PushSubscription(Base):
     p256dh: Mapped[str] = mapped_column(String(255))
     auth: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# ---------------- Step 4: payments ----------------
+
+
+class Payment(Base):
+    """Every successful payment, keyed by Paystack's reference so a repeated webhook is never applied twice."""
+
+    __tablename__ = "payments"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    reference: Mapped[str] = mapped_column(String(100), unique=True)
+    kind: Mapped[str] = mapped_column(String(16))  # monthly | yearly | restores
+    amount: Mapped[int] = mapped_column(Integer)  # in kobo (₦1 = 100 kobo)
+    currency: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PasswordReset(Base):
+    """A one-time, one-hour link to set a new password. Only a hash of the token is stored."""
+
+    __tablename__ = "password_resets"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class AppKey(Base):
+    """Keys planx creates for itself on first start (e.g. push notification keys), so there's less to set up."""
+
+    __tablename__ = "app_keys"
+
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(String(1024))  # encrypted
